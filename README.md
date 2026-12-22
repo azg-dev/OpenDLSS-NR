@@ -1,3 +1,25 @@
+## Fork notes: OpenDLSS-NR in a browser
+
+Pinned on **2026-12-22** to [maanHimself/OpenDLSS-NR `main` at `9d08f418`](https://github.com/maanHimself/OpenDLSS-NR/commit/9d08f4184bbcb9d858e2fb7a7834ec0837a9d2f1). This branch adds these notes only. The [WebGPU port](ports/browser-webgpu/README.md) uses JavaScript and WGSL in an ordinary browser tab, unlike MegaBrowser's native GPU-process integration. It is an unofficial implementation of DLSS 5 neural rendering for scene appearance, not DLSS Super Resolution, Frame Generation, or a general-purpose video upscaler.
+
+- **Compatibility:** No NVIDIA GPU is required by design. The author reports macOS support, and compatible non-NVIDIA GPUs can run WebGPU. This does not mean every WebGPU device will work: the port requires 32 KiB of compute workgroup storage and enough GPU memory for the selected resolution. See the [adapter code](ports/browser-webgpu/src/gpu.js) and [workgroup check](ports/browser-webgpu/src/window/index.js).
+- **Performance:** [Tom's Hardware](https://www.tomshardware.com/pc-components/gpus/modder-gets-nvidias-dlss-5-working-in-a-web-browser-using-webgpu-147mb-browser-port-runs-on-non-nvidia-gpus-and-macos-but-takes-two-seconds-per-render) reported roughly 1–2 seconds per neural render in the hosted scene viewer on an RTX 40-series desktop. Upstream separately reports 72 ms for a 512×512 WebGPU benchmark on an RTX 4070 SUPER. The viewer and benchmark are different workloads. Neither demonstrates real-time gameplay or live stream upscaling.
+- **Weights and rights:** The hosted demo reportedly uses weights extracted from a leaked NVIDIA DLSS 5 library, per the developer as reported by Tom's Hardware. The upstream Git tree and this fork **do not contain those weights or an NVIDIA DLL**. The expected model is a separate ~141 MiB (147 MB) payload. The MIT license applies to the code; see [NOTICE](NOTICE) for its limits. Do not acquire, host or redistribute the reported demo weights without confirming authorization. This fork does not link to a weight download or publish a runnable demo.
+
+### What LAN hosting would do
+
+This is the more direct fit if the goal is to open a scene viewer from LAN devices: serve the frontend and assets you have rights to over **trusted HTTPS** so a LAN browser can access [WebGPU](https://developer.mozilla.org/en-US/docs/Web/API/WebGPU_API). The demo downloads its model into the tab and renders on **that device's GPU**. Running the web server on a 5090 host or in k3s does not move inference onto the 5090. A browser running on the 5090 host with separate desktop streaming, or a separate server-side renderer and stream, is needed if the 5090 must do the work. Neither streaming path is included or tested here.
+
+### Static supply-chain review at the pin
+
+- No model stages, NVIDIA DLL, GitHub release assets or Actions workflows were found at review time. The tracked binary numerics fixture is test data, and the checked-in Basis transcoder is third-party WASM. The tree also includes prebuilt JavaScript bundles. Their build provenance was not independently verified.
+- The viewer loads a versioned [third-party WebGI script](ports/browser-webgpu/demo/index.html) from a CDN with no Subresource Integrity hash. The [browser weight loader](ports/browser-webgpu/src/model.js) fetches a manifest and model stages without verifying them against a trusted digest. The [npm lockfile](ports/browser-webgpu/package-lock.json) pins dependency artifacts, including platform-specific esbuild binaries. The separate [Windows tool bootstrap](scripts/fetch_tools.ps1) downloads and extracts prebuilt tool archives without checking a signature or checksum.
+- The [included server](ports/browser-webgpu/src/server.js) binds to loopback by default and is a development server, not an authenticated LAN service. It exposes mounted asset directories and accepts test reports. Keep it local; for any later LAN trial, use a dedicated HTTPS static host with only reviewed, authorized assets and no test-report route.
+
+**Verdict:** Source reference only. No weights or release packages were downloaded, no upstream build or code was run, and nothing was deployed. Static review is not a runtime safety or performance claim.
+
+---
+
 # OpenDLSS-NR
 
 A Vulkan reimplementation of NVIDIA's DLSS 5 Neural Rendering network, bit-exact against the original.
